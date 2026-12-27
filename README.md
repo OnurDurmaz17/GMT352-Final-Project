@@ -1,76 +1,66 @@
-# GMT352-Final-Project
 # Smart Urban Air Quality & Green Space Monitoring System
 
 **Course:** GMT 352 – Geographical Information Systems (Final Project)  
 **Department:** Department of Geomatics Engineering, Hacettepe University  
 **Instructor:** Dr. Berk Anbaroğlu  
-**Author:** Onur Durmaz  
+**Author:** Onur Durmaz (2210674030)  
 
 ---
 
-## 1. Problem Definition & UN SDG Alignment (Week 1)
+## 1. Problem Definition & UN SDG Alignment
 
 ### Problem Definition
-Rapid urbanization and increasing traffic density in metropolitan areas such as Ankara put significant pressure on urban air quality while reducing equitable access to public green spaces. Although environmental monitoring stations collect air pollution metrics and municipalities maintain park inventories, these datasets are often stored in isolated silos without spatial integration or citizen feedback.
+Rapid urbanization and increasing traffic density in metropolitan areas like Ankara put pressure on urban air quality while reducing equitable access to public green spaces. Although environmental monitoring stations collect air pollution metrics and municipalities maintain park inventories, these datasets are usually kept in separate systems without spatial integration or citizen feedback.
 
-In this project, I aim to design and develop a geospatial database and monitoring system that integrates urban air quality sensor measurements, green space polygons, administrative district boundaries, and crowdsourced citizen reports. The system enables spatial analysis of the relationship between air pollution levels and urban green infrastructure, supporting data-driven decision-making for healthier cities.
+In this project, I designed and implemented a PostgreSQL/PostGIS geospatial database and monitoring framework that integrates urban air quality sensor measurements, green space polygons, administrative district boundaries, and crowdsourced citizen reports. The system enables spatial analysis of the relationship between air pollution levels and urban green infrastructure to support data-driven urban planning.
 
 ### Linkage with UN Sustainable Development Goals (UN SDGs)
-This project directly aligns with **UN SDG 11: Sustainable Cities and Communities**:
+This project aligns with **UN SDG 11: Sustainable Cities and Communities**:
 
-* **Target 11.6:** *Reduce the adverse per capita environmental impact of cities, including by paying special attention to air quality and municipal waste management.*
-  * **Indicator 11.6.2 (Annual mean levels of fine particulate matter, e.g., PM2.5 and PM10, in cities):** My system continuously stores time-series sensor observations (`PM2.5`, `PM10`, `NO2`, `AQI`) linked to specific districts, allowing planners to calculate population-weighted pollution averages and detect hotspot areas exceeding WHO/national thresholds.
-* **Target 11.7:** *Provide universal access to safe, inclusive, and accessible green and public spaces.*
-  * **Indicator 11.7.1 (Average share of the built-up area of cities that is open space for public use):** By storing park and green space geometries alongside district polygons and population attributes, the system computes green space per capita and identifies underserved neighborhoods.
+* **Target 11.6 (Indicator 11.6.2 – Annual mean levels of fine particulate matter):** The database stores time-series observations (`PM2.5`, `PM10`, `NO2`, `AQI`) linked to specific districts, allowing planners to monitor compliance with WHO guidelines and detect pollution hotspots.
+* **Target 11.7 (Indicator 11.7.1 – Share of built-up area that is open space for public use):** By combining green space polygons with district boundaries and population data, the system calculates green space per capita (`m²/person`) and identifies underserved areas.
+
+### Literature Basis (Scopus)
+The spatial analysis logic in this project builds on **Moradpour & Hosseini (2020)**, who investigated the impact of urban green spaces on particulate matter dispersion and showed measurable PM10/PM2.5 reductions near vegetated zones. Based on these findings, the database schema explicitly links `sensor_station` points and `green_space` polygons to allow proximity-based (`500m` buffer) air quality comparisons.
 
 ### Legal and Ethical Considerations
-* **Data Privacy & Personal Data Protection (KVKK / GDPR):** Citizens submit location-based environmental reports through the platform. To protect user privacy, personal identifiers are separated from public map layers, exact residential locations are not exposed publicly, and user credentials are stored securely.
-* **Data Licensing & Attribution:** Real-world datasets used in the system—such as OpenStreetMap (ODbL license) for green space geometries and official air quality monitoring networks (e.g., Ministry of Environment / OpenAQ)—are properly attributed and used in compliance with open-data terms.
-* **Transparency & Bias Mitigation:** Low-cost or sparse air quality sensors can produce measurement uncertainty. The system tracks sensor operational status (`Active`, `Maintenance`, `Faulty`) so that uncalibrated or outdated readings are excluded from official reports, preventing misleading conclusions.
+* **Data Privacy (KVKK / GDPR):** Citizen reports are linked to user accounts in the backend, but personal identifiers are separated from public map layers to avoid exposing residential locations.
+* **Data Licensing & Attribution:** Real-world reference data (Ankara administrative districts, OpenStreetMap parks under ODbL, and public air quality station locations) are properly attributed.
+* **Sensor Reliability:** Each station tracks its operational status (`Active`, `Maintenance`, `Faulty`) so uncalibrated or faulty readings are excluded from official averages.
 
 ---
 
-## 2. Mini-World, Stakeholders & Requirements (Week 2)
+## 2. Mini-World, Stakeholders & Requirements
 
 ### Mini-World Description
-The mini-world represents an urban environmental monitoring domain focused on central districts of Ankara. It consists of administrative **districts** (polygons) containing **air quality sensor stations** (points) and **green spaces** such as parks and recreational areas (polygons). Each sensor station periodically records **air quality measurements** (`PM2.5`, `PM10`, `NO2`, and `AQI`). Registered **users** interact with the system according to their roles; in particular, citizens can submit geocoded **citizen reports** regarding local air pollution events or green space maintenance issues, which are spatially linked to districts and optionally to specific green spaces.
+The mini-world models an urban environmental monitoring system for Ankara. It includes administrative **districts and urban sub-zones** (`Polygon`), **air quality sensor stations** (`Point`), periodic **air quality measurements**, **green spaces** such as parks and urban forests (`Polygon`), registered **users**, and geotagged **citizen reports** (`Point`) regarding local pollution or park maintenance issues.
 
-### Stakeholders (Actors) and System Services
+### Stakeholders (Actors)
 
 | Stakeholder / Actor | How the System Serves Them |
 | :--- | :--- |
-| **Citizen** | Views real-time air quality levels in their district, locates the nearest accessible green spaces, and submits geotagged environmental/pollution reports. |
-| **Urban Planner / Municipality** | Runs spatial queries to identify districts with high pollution and low green space per capita, tracks SDG 11 indicators, and prioritizes new park or afforestation investments. |
-| **Field Technician** | Monitors sensor station health, receives alerts about faulty sensors, logs maintenance activities, and updates station operational statuses. |
-| **System Administrator** | Manages user roles and permissions, maintains PostGIS database integrity, and oversees external dataset synchronization. |
+| **Citizen** | Checks local air quality, finds the nearest accessible green spaces, and submits geotagged environmental reports. |
+| **Urban Planner / Municipality** | Runs spatial queries to detect high-pollution and low-green-space districts and tracks SDG 11 indicators. |
+| **Field Technician** | Monitors station statuses, prioritizes faulty/maintenance sensors based on nearby citizen reports, and logs updates. |
+| **System Administrator** | Manages user roles, maintains PostGIS database integrity, and oversees dataset updates. |
 
-### System Requirements
-
-#### Functional Requirements
-1. The system shall store spatial geometries for districts (`Polygon`), green spaces (`Polygon`), sensor stations (`Point`), and citizen reports (`Point`).
-2. The system shall record timestamped air quality measurements (`PM2.5`, `PM10`, `NO2`, `AQI`) for each active sensor station.
-3. Citizens shall be able to submit location-based environmental reports and track their resolution status (`Pending`, `Reviewed`, `Resolved`).
-4. Urban planners shall be able to execute spatial queries (e.g., buffer analysis, point-in-polygon aggregation, nearest-neighbor search) to evaluate air quality relative to green space availability.
-5. Field technicians shall be able to update sensor station statuses and record maintenance logs.
-
-#### Non-Functional Requirements
-1. **Spatial Reference Consistency:** All geospatial layers shall use a standardized Coordinate Reference System (WGS84 / `EPSG:4326` for storage and appropriate projected CRS for distance/area calculations).
-2. **Scalability & Performance:** The database schema shall support spatial indexing (GiST) and efficiently handle at least 200+ records per table as well as growing time-series sensor data.
-3. **Security & Access Control:** Role-Based Access Control (RBAC) shall ensure that only authorized actors can modify sensor statuses, resolve reports, or manage system data.
+### Key Requirements
+* **Functional:** Store spatial geometries (`EPSG:4326`), record timestamped pollutant measurements, manage citizen reports (`Pending`, `Reviewed`, `Resolved`), and support spatial queries (buffer, KNN, aggregation).
+* **Non-Functional:** Consistent coordinate reference system (`EPSG:4326` with geography casting for metric distance calculations), GiST spatial indexing for query performance, and role-based access control.
 
 ---
 
-## 3. System Design Diagrams (Week 2)
+## 3. System Design Diagrams
 
 ### 3.1. Entity-Relationship (ER) Diagram
-The database design includes **6 core entities**: `DISTRICT`, `SENSOR_STATION`, `AIR_QUALITY_MEASUREMENT`, `GREEN_SPACE`, `USER`, and `CITIZEN_REPORT`.
+The schema consists of **6 core entities**: `district`, `green_space`, `sensor_station`, `air_quality_measurement`, `app_user`, and `citizen_report`.
 
 ```mermaid
 erDiagram
     DISTRICT ||--o{ SENSOR_STATION : contains
     DISTRICT ||--o{ GREEN_SPACE : contains
     SENSOR_STATION ||--o{ AIR_QUALITY_MEASUREMENT : records
-    USER ||--o{ CITIZEN_REPORT : submits
+    APP_USER ||--o{ CITIZEN_REPORT : submits
     DISTRICT ||--o{ CITIZEN_REPORT : located_in
     GREEN_SPACE ||--o{ CITIZEN_REPORT : references
 
@@ -110,7 +100,7 @@ erDiagram
         geometry geom_polygon
     }
 
-    USER {
+    APP_USER {
         int user_id PK
         string full_name
         string email
@@ -131,10 +121,7 @@ erDiagram
     }
 ```
 
----
-
 ### 3.2. Class Diagram
-The class diagram models the static structure of the system, illustrating **Inheritance (`IS-A`)**, **Aggregation (`HAS-A`)**, and **Association** relationships among classes.
 
 ```mermaid
 classDiagram
@@ -206,10 +193,7 @@ classDiagram
     FieldTechnician "1" -- "0..*" SensorStation : maintains
 ```
 
----
-
 ### 3.3. Use-Case Diagram
-The use-case diagram captures the core functional requirements and interactions between actors and the system, including `<<include>>` and `<<extend>>` relationships.
 
 ```mermaid
 flowchart LR
@@ -242,10 +226,7 @@ flowchart LR
     Tech --> UC8
 ```
 
----
-
 ### 3.4. Sequence Diagram
-The sequence diagram demonstrates the time-ordered interaction between system components when a **Citizen** submits a location-based environmental report.
 
 ```mermaid
 sequenceDiagram
@@ -281,8 +262,41 @@ sequenceDiagram
 
 ---
 
-## 4. Next Steps (Week 3)
-* Implement the relational & spatial schema in **PostgreSQL / PostGIS**.
-* Integrate real-world datasets (e.g., Ankara district boundaries and OpenStreetMap green space polygons).
-* Populate each table with at least **200 artificial/real records**.
-* Write and document at least **5 spatial SQL queries** demonstrating the system's analytical capabilities.
+## 4. Database Realization & Spatial Queries (Week 3)
+
+### Real-Life Dataset Integration & Record Counts
+The database combines real-world Ankara reference data (25 administrative districts, 30 major neighborhoods, 20 major OpenStreetMap parks such as Gençlik Parkı, Seğmenler Parkı, Dikmen Vadisi, and Atatürk Orman Çiftliği, and 10 real monitoring station locations) with synthetic records to meet the project's minimum requirement of 200 rows per table:
+
+| Table Name | Geometry Type | Record Count |
+| :--- | :--- | :---: |
+| `district` | `Polygon (EPSG:4326)` | 200 |
+| `green_space` | `Polygon (EPSG:4326)` | 240 |
+| `sensor_station` | `Point (EPSG:4326)` | 200 |
+| `air_quality_measurement` | Non-spatial (Time-Series) | 600 |
+| `app_user` | Non-spatial | 220 |
+| `citizen_report` | `Point (EPSG:4326)` | 240 |
+
+### Implemented Spatial & Analytical Queries
+Six PostGIS queries are included in `database_setup_and_queries.sql`:
+1. **Q1 (SDG 11.6.2):** Identifies the top 10 pollution hotspot districts exceeding WHO PM2.5 guidelines (`15 µg/m³`).
+2. **Q2 (SDG 11.7.1):** Computes green space per capita (`m²/person`) across central Ankara districts to highlight underserved areas.
+3. **Q3 (Green Space Mitigation):** Uses `ST_DWithin` (`500m` geography buffer) to compare mean PM2.5, PM10, and NO2 levels near green spaces versus built-up areas.
+4. **Q4 (KNN Search):** Uses the PostGIS `<->` operator and `ST_Distance` to find the 5 nearest green spaces to Kızılay Square.
+5. **Q5 (Maintenance Prioritization):** Ranks `Faulty` and `Maintenance` stations by the number of pending citizen reports within `1 km`.
+6. **Q6 (Governance Analytics):** Summarizes citizen environmental reports and resolution rates by category.
+
+---
+
+## 5. Repository Structure & How to Run
+
+```text
+.
+├── README.md                          # Project documentation and UML/ER diagrams
+├── database_setup_and_queries.sql     # PostGIS schema, 1,700+ seed records, and 6 spatial queries
+└── GMT352_Final_Report_Onur_Durmaz.pdf # Final project report (10 pages)
+```
+
+### Running the Database Script
+1. Create a new database in PostgreSQL (e.g., `gmt352_ankara_gis`) with the PostGIS extension enabled.
+2. Open **pgAdmin 4** (or `psql`) and execute `database_setup_and_queries.sql`.
+3. The script will create all 6 tables, build GiST spatial indexes, insert 200+ records per table, and run the 6 analytical/spatial queries.
